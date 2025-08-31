@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Juego Educativo: Fisiología y Radiología</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+      color: #fff;
+      text-align: center;
+    }
+    header {
+      padding: 20px;
+      font-size: 2rem;
+      font-weight: bold;
+      backdrop-filter: blur(8px);
+    }
+    .category-container {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin: 20px;
+      flex-wrap: wrap;
+    }
+    .card {
+      background: rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 20px;
+      width: 250px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+      transition: transform 0.3s;
+      cursor: pointer;
+    }
+    .card:hover {
+      transform: scale(1.05);
+    }
+    .hidden {display: none;}
+    .question-container {
+      background: rgba(0,0,0,0.4);
+      padding: 20px;
+      border-radius: 20px;
+      margin: 20px auto;
+      max-width: 720px;
+    }
+    .options {
+      display: grid;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    .options button {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 10px;
+      background: #fff;
+      color: #2575fc;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .08s, filter .12s;
+      text-align: left;
+    }
+    .options button:hover { transform: translateY(-2px); }
+    .timer {
+      font-size: 1.1rem;
+      margin-top: 10px;
+    }
+
+    /* colores feedback */
+    .correct {
+      background-color: #2ecc71 !important; /* verde */
+      color: #041014 !important;
+    }
+    .incorrect {
+      background-color: #e74c3c !important; /* rojo */
+      color: #fff !important;
+    }
+
+    /* navegación final */
+    .controls { display:flex; gap:10px; justify-content:center; margin-top:12px; }
+    .btn { padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:700; }
+    .btn.primary { background: linear-gradient(90deg,#7c9cff,#8ef6ff); color:#07102a; }
+    .btn.secondary { background: rgba(255,255,255,0.12); color:#fff; }
+    .meta { color: rgba(255,255,255,0.9); font-weight:600; }
+  </style>
+</head>
+<body>
+  <header>🎮 Juego Educativo: Fisiología y Radiología</header>
+
+  <div id="main-menu">
+    <h2>Elige una categoría</h2>
+    <div class="category-container">
+      <div class="card" onclick="startCategory('fisiologia')">
+        <h3>🧬 Fisiología</h3>
+        <p>10 niveles · 10 preguntas por nivel</p>
+      </div>
+      <div class="card" onclick="startCategory('radiologia')">
+        <h3>🩻 Radiología</h3>
+        <p>10 niveles · 10 preguntas por nivel</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="game" class="hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; max-width:720px; margin:0 auto;">
+      <div class="meta" id="level-title">Nivel 1</div>
+      <div class="meta">Preguntas: <span id="qcount">0</span>/10</div>
+      <div class="meta">Puntaje: <span id="score">0</span></div>
+    </div>
+
+    <div class="timer">⏳ Tiempo restante: <span id="time">20</span>s</div>
+
+    <div class="question-container">
+      <p id="question" style="font-size:20px; font-weight:800;">Pregunta</p>
+      <div class="options" id="options"></div>
+      <div class="controls">
+        <button class="btn secondary" onclick="quitLevel()">Salir</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="result" class="hidden">
+    <h2 id="result-title">Resultado</h2>
+    <p id="result-text" class="meta"></p>
+    <div style="display:flex; justify-content:center; gap:10px;">
+      <button class="btn primary" onclick="nextLevel()">Siguiente Nivel</button>
+      <button class="btn secondary" onclick="goMenu()">Volver al Menú</button>
+    </div>
+  </div>
+
+  <script>
+    // Configuración
+    const LEVELS = 10;
+    const Q_PER_LEVEL = 10;
+    const TIME_PER_QUESTION = 20; // segundos
+
+    // Banco de preguntas ampliado — cada pregunta tiene 'difficulty' (1..10) y 'answer' como índice (0..3)
+    const QUESTION_BANK = {
+      fisiologia: [
+        {q:"¿Cuál es la unidad funcional del riñón?", options:["Nefrona","Glomérulo","Uréter","Vejiga"], answer:0, difficulty:1},
+        {q:"¿Dónde ocurre el intercambio gaseoso en los pulmones?", options:["Tráquea","Bronquios","Alvéolos","Pleura"], answer:2, difficulty:1},
+        {q:"Ion esencial para la contracción muscular", options:["Sodio","Potasio","Calcio","Cloro"], answer:2, difficulty:1},
+        {q:"Hormona que disminuye la glucosa plasmática", options:["Glucagón","Insulina","Adrenalina","Cortisol"], answer:1, difficulty:1},
+        {q:"Marcapasos natural del corazón", options:["Nodo AV","Haz de His","Nodo SA","Fibras de Purkinje"], answer:2, difficulty:2},
+        {q:"Principal función del hígado", options:["Filtrar sangre","Producir bilis","Oxigenación","Almacenamiento de orina"], answer:1, difficulty:2},
+        {q:"pH arterial sanguíneo aproximado", options:["7.0","7.4","7.8","6.8"], answer:1, difficulty:2},
+        {q:"Proteína transportadora de oxígeno en sangre", options:["Mioglobina","Hemoglobina","Albumina","Fibrinógeno"], answer:1, difficulty:2},
+        {q:"¿Dónde se absorbe la mayor parte de nutrientes?", options:["Estómago","Intestino delgado","Colon","Recto"], answer:1, difficulty:2},
+        {q:"Músculo principal de la inspiración", options:["Diafragma","Intercostales internos","Trapecio","Recto abdominal"], answer:0, difficulty:3},
+        {q:"Función principal de los glóbulos blancos", options:["Transportar O₂","Coagular sangre","Defensa inmunitaria","Almacenar glucógeno"], answer:2, difficulty:3},
+        {q:"¿Dónde se produce la eritropoyetina?", options:["Hígado","Bazo","Riñón","Médula ósea"], answer:2, difficulty:3},
+        {q:"¿Qué es el gasto cardíaco?", options:["Volumen sistólico","Frecuencia cardíaca","Volumen por minuto que bombea el corazón","Presión arterial"], answer:2, difficulty:3},
+        {q:"Principal buffer plasmático", options:["Fosfato","Bicarbonato","Proteínas","Hemoglobina"], answer:1, difficulty:3},
+        {q:"¿Dónde ocurre la filtración glomerular?", options:["Túbulo colector","Glomérulo","Asa de Henle","Túbulo proximal"], answer:1, difficulty:4},
+        {q:"¿Qué hormona aumenta la reabsorción de agua?", options:["ADH","TSH","ACTH","Insulina"], answer:0, difficulty:4},
+        {q:"Estructura que detecta la luz en la retina", options:["Conos y bastones","Mácula","Cristalino","Iris"], answer:0, difficulty:4},
+        {q:"Nervio que controla el diafragma", options:["Vago","Frénico","Hipogloso","Accesorio"], answer:1, difficulty:4},
+        {q:"¿Dónde se produce la mayoría de ATP?", options:["Citoplasma","Mitocondria","Ribosoma","Lisosoma"], answer:1, difficulty:5},
+        {q:"Ley que relaciona flujo, presión y resistencia", options:["Boyle","Poiseuille","Laplace","Henry"], answer:1, difficulty:5},
+        {q:"Hormona que eleva la glucosa plasmática", options:["Insulina","Glucagón","Prolactina","Aldosterona"], answer:1, difficulty:5},
+        {q:"Célula que reabsorbe hueso", options:["Osteoblasto","Osteoclasto","Condrocito","Osteocito"], answer:1, difficulty:5},
+        {q:"Válvula entre aurícula y ventrículo izquierdo", options:["Tricúspide","Mitral","Aórtica","Pulmonar"], answer:1, difficulty:6},
+        {q:"Volumen corriente (tidal) aproximado en adulto (ml)", options:["100","250","500","1000"], answer:2, difficulty:6},
+        {q:"Lugar principal de absorción de glucosa", options:["Estómago","Intestino delgado","Colon","Hígado"], answer:1, difficulty:6},
+        {q:"Qué sistema aumenta la frecuencia cardíaca", options:["Parasimpático","Simpático","Entérico","Somático"], answer:1, difficulty:6},
+        {q:"¿Qué es la contracción isométrica?", options:["Longitud cambia","Fuerza constante y longitud cambia","Fuerza cambia sin movimiento","Longitud constante sin desplazamiento"], answer:3, difficulty:7},
+        {q:"Función del sistema linfático", options:["Producir insulina","Transporte de lípidos y defensa inmune","Filtrar orina","Regular la temperatura"], answer:1, difficulty:7},
+        {q:"Gas que regula principalmente la ventilación", options:["O₂","CO₂","N₂","H₂"], answer:1, difficulty:7},
+        {q:"Hormona que regula el calcio sanguíneo", options:["Calcitonina","Parathormona (PTH)","Insulina","Glucagón"], answer:1, difficulty:7},
+        {q:"¿Dónde se reabsorbe la mayor parte de agua filtrada?", options:["Túbulo proximal","Asa de Henle","Túbulo distal","Túbulo colector"], answer:0, difficulty:8},
+        {q:"Estructura que coordina el equilibrio", options:["Cerebelo","Corteza","Bulbo raquídeo","Hipotálamo"], answer:0, difficulty:8},
+        {q:"Centro que regula la temperatura corporal", options:["Hipotálamo","Cerebelo","Tálamo","Médula"], answer:0, difficulty:8},
+        {q:"Componente sanguíneo clave en la coagulación", options:["Plaquetas","Leucocitos","Eritrocitos","Plasma"], answer:0, difficulty:8},
+        {q:"Hormona producida por el cuerpo lúteo", options:["Estrógeno","Progesterona","FSH","LH"], answer:1, difficulty:9},
+        {q:"¿Qué sucede en hipovolemia?", options:["Aumento de presión arterial","Disminución del volumen sanguíneo","Aumento de la diuresis","Bradicardia"], answer:1, difficulty:9},
+        {q:"Receptores que detectan estiramiento pulmonar", options:["Barorreceptores","Quimiorreceptores","Receptores de estiramiento pulmonares","Termorreceptores"], answer:2, difficulty:9},
+        {q:"¿Qué es la compliance pulmonar?", options:["Resistencia de vías","Volumen por unidad de presión (facilidad de expansión)","Capacidad vital","Frecuencia respiratoria"], answer:1, difficulty:9},
+        {q:"¿Qué es la volemia?", options:["Volumen de orina diario","Volumen sanguíneo total","Capacidad pulmonar","Presión arterial"], answer:1, difficulty:10},
+        {q:"Centro del tronco encefálico que controla la respiración automática", options:["Bulbo raquídeo","Cerebelo","Hipotálamo","Corteza"], answer:0, difficulty:10}
+      ],
+
+      radiologia: [
+        {q:"¿Qué modalidad NO usa radiación ionizante?", options:["TC","Radiografía","RM","Gammagrafía"], answer:2, difficulty:1},
+        {q:"En radiografía, las estructuras más densas se ven...", options:["Negras","Grises","Blancas","Transparentes"], answer:2, difficulty:1},
+        {q:"Contraste común en TC (endovenoso)", options:["Yodo","Bario","Gadolinio","Helio"], answer:0, difficulty:1},
+        {q:"¿Qué estudio utiliza ultrasonido?", options:["RM","TC","Ecografía","Radiografía"], answer:2, difficulty:1},
+        {q:"Ventaja principal de RM frente a TC", options:["Mejor para tejidos blandos","Más barata","Más rápida","Usa rayos X"], answer:0, difficulty:2},
+        {q:"Unidad de escala en TC (HU)", options:["Sievert","Hounsfield","Gray","Tesla"], answer:1, difficulty:2},
+        {q:"Proyección de tórax recomendada para imagen cardíaca", options:["AP","PA","Oblicua","Decúbito"], answer:1, difficulty:2},
+        {q:"ALARA significa", options:["Máxima dosis","Mantener dosis tan baja como sea razonablemente posible","Aleatoriedad","Alta resolución"], answer:1, difficulty:2},
+        {q:"Artefacto por movimiento en RM", options:["Blooming","Ghosting","Ring","Folding"], answer:1, difficulty:3},
+        {q:"Protección para operador en sala de radiografía", options:["Delantal de plomo","Mascarilla","Gafas","Guantes"], answer:0, difficulty:3},
+        {q:"Secuencia de RM que resalta líquido", options:["T1","T2","FLAIR","SWI"], answer:1, difficulty:3},
+        {q:"Aumento de atenuación en TC indica", options:["Mayor unidades Hounsfield","Menor densidad","Más ruido","Artefacto"], answer:0, difficulty:3},
+        {q:"Estudio inicial indicado para cálculos renales (urgencias)", options:["RM","Ecografía","Radiografía simple","TC sin contraste"], answer:3, difficulty:4},
+        {q:"Contraste más usado en RM", options:["Yodo","Bario","Gadolinio","Helio"], answer:2, difficulty:4},
+        {q:"Plano que divide cuerpo en anterior y posterior", options:["Axial","Sagital","Coronal","Oblicuo"], answer:2, difficulty:4},
+        {q:"Artefacto por metal en TC", options:["Beam hardening","Ghosting","Aliasing","Zipper"], answer:0, difficulty:5},
+        {q:"Unidad para dosis efectiva", options:["Gray","Sievert","Tesla","Hounsfield"], answer:1, difficulty:5},
+        {q:"Modalidad preferida para médula ósea", options:["TC","RM","Ecografía","Radiografía"], answer:1, difficulty:5},
+        {q:"Ecografía Doppler evalúa", options:["Densidad","Flujo sanguíneo","Temperatura","Presión"], answer:1, difficulty:6},
+        {q:"Mayor atenuación en TC = unidades HU", options:["Negativas","Cero","Positivas altas","No cambia"], answer:2, difficulty:6},
+        {q:"Contraste oral para tránsito digestivo", options:["Yodo EV","Bario","Gadolinio","Aire"], answer:1, difficulty:6},
+        {q:"Consecuencia de exposición repetida sin protección", options:["Mutaciones","Dolor inmediato","Sudor","Mejor visión"], answer:0, difficulty:6},
+        {q:"0 HU en TC corresponde a", options:["Aire","Agua","Hueso","Metal"], answer:1, difficulty:7},
+        {q:"Secuencia que suprime grasa en RM", options:["T1","T2","STIR","PD"], answer:2, difficulty:7},
+        {q:"Mejor estudio para detectar hemorragia aguda", options:["RM T2","TC sin contraste","Radiografía","Ecografía"], answer:1, difficulty:7},
+        {q:"Unidad para medir campo magnético (RM)", options:["Tesla","Sievert","Gray","Hounsfield"], answer:0, difficulty:7},
+        {q:"Qué es un 'scout' en TC", options:["Vista inicial para planificación","Contraste oral","Tipo de detector","Filtro"], answer:0, difficulty:8},
+        {q:"Qué significa 'windowing' en TC", options:["Ajuste de contraste/ brillo","Tipo de contraste","Proceso de adquisición","Filtro de radiación"], answer:0, difficulty:8},
+        {q:"Blooming artifact en RM suele deberse a", options:["Ferrometal","Movimiento","Gases","Agua"], answer:0, difficulty:8},
+        {q:"Estudio más sensible para isquemia precoz en ACV", options:["TC sin contraste","Angio RM","RM DWI","Radiografía"], answer:2, difficulty:8},
+        {q:"PET evalúa principalmente", options:["Anatomía","Metabolismo","Densidad ósea","Flujo sanguíneo"], answer:1, difficulty:9},
+        {q:"Ventaja del TC helicoidal", options:["Menor dosis","Volumen rápido y reconstrucciones","Mejor anatomía microporosa","Libre de artefactos"], answer:1, difficulty:9},
+        {q:"Parámetro que controla número de fotones en RX", options:["kV","mAs","Tesla","HU"], answer:1, difficulty:9},
+        {q:"'Slice thickness' significa", options:["Grosor de corte","Tipo de detector","Tiempo de exposición","Método de reconstrucción"], answer:0, difficulty:9},
+        {q:"Proyección útil para columna cervical", options:["AP","Lateral","Axial","Oblicuo"], answer:1, difficulty:10},
+        {q:"Contraste oral para colon (en algunas pruebas)", options:["Yodo EV","Bario oral","Gadolinio EV","Helio"], answer:1, difficulty:10},
+        {q:"Medida para reducir dosis en TC", options:["Aumentar mAs","Reducir kV según paciente","Aumentar tiempo","Ninguna"], answer:1, difficulty:10},
+        {q:"'Ring artifact' en TC suele significar", options:["Falla en detector","Movimiento","Contraste","Error de ventana"], answer:0, difficulty:10},
+        {q:"Modalidad combinada PET y TC se llama", options:["PET/TC","PET/RM","TC/USG","RM/USG"], answer:0, difficulty:8},
+        {q:"'Field of view' indica", options:["Área cubierta por la imagen","Dosis","Tiempo de adquisición","Grosor de corte"], answer:0, difficulty:7}
+      ]
+    };
+
+    // Estado del juego
+    let currentCategory = '';
+    let currentLevel = 1;
+    let questions = []; // preguntas seleccionadas para el nivel actual
+    let qIndex = 0;
+    let score = 0;
+    let timeLeft = TIME_PER_QUESTION;
+    let timerId = null;
+
+    // Utilidades
+    function $(id){ return document.getElementById(id); }
+
+    function shuffle(array){
+      const a = array.slice();
+      for(let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i],a[j]] = [a[j],a[i]];
+      }
+      return a;
+    }
+
+    // Selección de preguntas para un nivel: intenta tomar preguntas de dificultad próxima al nivel
+    function pickQuestionsForLevel(cat, level){
+      const pool = QUESTION_BANK[cat] || [];
+      let low = Math.max(1, level-1);
+      let high = Math.min(10, level+1);
+      let candidates = pool.filter(p => p.difficulty >= low && p.difficulty <= high);
+
+      // ampliar rango si no alcanzan 10
+      while(candidates.length < Q_PER_LEVEL && (low > 1 || high < 10)){
+        if(low > 1) low--;
+        if(high < 10) high++;
+        candidates = pool.filter(p => p.difficulty >= low && p.difficulty <= high);
+      }
+
+      // si aún faltan, tomar de todo el pool
+      if(candidates.length < Q_PER_LEVEL) candidates = pool.slice();
+
+      const shuffled = shuffle(candidates);
+      // tomar primeras Q_PER_LEVEL (garantiza que no se repitan dentro del nivel)
+      return shuffled.slice(0, Q_PER_LEVEL);
+    }
+
+    // Flujo del juego
+    function startCategory(cat){
+      currentCategory = cat;
+      currentLevel = 1;
+      goToGameScreen();
+      startLevel();
+    }
+
+    function goToGameScreen(){
+      $('main-menu').classList.add('hidden');
+      $('result').classList.add('hidden');
+      $('game').classList.remove('hidden');
+    }
+
+    function startLevel(){
+      questions = pickQuestionsForLevel(currentCategory, currentLevel);
+      qIndex = 0; score = 0;
+      updateMeta();
+      showQuestion();
+    }
+
+    function updateMeta(){
+      $('level-title').textContent = `Nivel ${currentLevel} - ${currentCategory === 'fisiologia' ? 'Fisiología' : 'Radiología'}`;
+      $('qcount').textContent = (qIndex+1) + '/' + Q_PER_LEVEL;
+      $('score').textContent = score;
+    }
+
+    function showQuestion(){
+      clearInterval(timerId);
+      if(qIndex >= questions.length){
+        finishLevel();
+        return;
+      }
+      const q = questions[qIndex];
+      $('question').textContent = q.q;
+      const optionsEl = $('options');
+      optionsEl.innerHTML = '';
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.textContent = opt;
+        btn.dataset.idx = idx;
+        btn.addEventListener('click', () => ansSelected(idx, btn));
+        optionsEl.appendChild(btn);
+      });
+
+      $('qcount').textContent = (qIndex+1) + '/' + Q_PER_LEVEL;
+      startTimer();
+    }
+
+    function startTimer(){
+      timeLeft = TIME_PER_QUESTION;
+      $('time').textContent = timeLeft;
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        timeLeft--;
+        $('time').textContent = timeLeft;
+        if(timeLeft <= 0){
+          clearInterval(timerId);
+          // revela la respuesta (sin selección)
+          revealAnswer(null);
+        }
+      }, 1000);
+    }
+
+    function ansSelected(selectedIdx, btn){
+      clearInterval(timerId);
+      revealAnswer(selectedIdx);
+    }
+
+    function revealAnswer(selectedIdx){
+      const q = questions[qIndex];
+      const buttons = Array.from(document.querySelectorAll('#options button'));
+      buttons.forEach((b, i) => {
+        b.disabled = true;
+        if(i === q.answer) {
+          b.classList.add('correct'); // siempre marcar correcta en verde
+        }
+      });
+      if(selectedIdx !== null && selectedIdx !== q.answer){
+        // si seleccionó mal, marcar su elección en rojo
+        const chosenBtn = buttons.find(b => Number(b.dataset.idx) === selectedIdx);
+        if(chosenBtn) chosenBtn.classList.add('incorrect');
+      }
+      if(selectedIdx === q.answer) {
+        score++;
+        $('score').textContent = score;
+      }
+
+      // esperar un momento y pasar a la siguiente pregunta
+      setTimeout(() => {
+        qIndex++;
+        if(qIndex < Q_PER_LEVEL) {
+          updateMeta();
+          showQuestion();
+        } else {
+          finishLevel();
+        }
+      }, 1100);
+    }
+
+    function finishLevel(){
+      clearInterval(timerId);
+      $('game').classList.add('hidden');
+      $('result').classList.remove('hidden');
+      $('result-title').textContent = `Nivel ${currentLevel} finalizado`;
+      $('result-text').textContent = `Puntaje: ${score}/${Q_PER_LEVEL}. ${score >= 7 ? '¡Nivel aprobado!' : 'No alcanzaste el mínimo para aprobar (7/10).'}`;
+    }
+
+    function nextLevel(){
+      if(currentLevel < LEVELS) {
+        currentLevel++;
+        goToGameScreen();
+        startLevel();
+      } else {
+        alert('¡Has completado todos los niveles!');
+        goMenu();
+      }
+    }
+
+    function goMenu(){
+      $('result').classList.add('hidden');
+      $('game').classList.add('hidden');
+      $('main-menu').classList.remove('hidden');
+    }
+
+    function quitLevel(){
+      if(confirm('¿Salir del nivel? Se perderá el progreso del nivel actual.')) {
+        goMenu();
+      }
+    }
+
+    // iniciar
+    // muestra menú inicial (nada más)
+  </script>
+</body>
+</html>
